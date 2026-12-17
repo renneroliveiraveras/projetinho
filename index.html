@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Mobile Multiplayer - Jogo da Velha</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0d1117;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-hover: #79b8ff;
+      --success: #3fb950;
+      --danger: #f85149;
+      --card: #161b22;
+      --border: #30363d;
+      --player-x: #ff6b6b;
+      --player-o: #4ecdc4;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --fg: #24292f;
+        --muted: #656d76;
+        --accent: #0969da;
+        --accent-hover: #0860ca;
+        --success: #1a7f37;
+        --danger: #cf222e;
+        --card: #ffffff;
+        --border: #d0d7de;
+        --player-x: #cb2431;
+        --player-o: #0d9393;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Screen management */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1rem;
+      gap: 1.5rem;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Host Screen */
+    .host-container {
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .logo {
+      font-size: 3rem;
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 2rem;
+    }
+
+    .qr-container {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin: 1rem 0;
+    }
+
+    .qr-code {
+      width: 200px;
+      height: 200px;
+      margin: 0 auto;
+      display: block;
+      background: white;
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .game-code {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      color: var(--accent);
+      margin: 1rem 0;
+      user-select: all;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-height: 1.2rem;
+    }
+
+    .status.connected {
+      color: var(--success);
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 0.875rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Game Screen */
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 400px;
+      padding: 0.5rem 0;
+    }
+
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .player-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+
+    .player-avatar.x { background: var(--player-x); color: white; }
+    .player-avatar.o { background: var(--player-o); color: white; }
+
+    .player-avatar.current {
+      box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px currentColor;
+    }
+
+    .player-name {
+      font-weight: 600;
+    }
+
+    .player-role {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .score-board {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .score {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.5rem 1rem;
+      text-align: center;
+      min-width: 70px;
+    }
+
+    .score-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .score-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .score.x .score-value { color: var(--player-x); }
+    .score.o .score-value { color: var(--player-o); }
+
+    /* Board */
+    .board-container {
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 8px;
+      padding: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .cell {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.1s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .cell:active {
+      transform: scale(0.95);
+    }
+
+    .cell:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+    }
+
+    .cell.x { color: var(--player-x); }
+    .cell.o { color: var(--player-o); }
+    .cell.winning {
+      animation: pulse 1s ease-in-out infinite;
+      background: color-mix(in srgb, var(--success) 20%, var(--bg));
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    /* Touch Controls for Mobile */
+    .touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 360px;
+      padding: 1rem;
+      gap: 0.75rem;
+    }
+
+    .touch-controls.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .control-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .control-btn {
+      flex: 1;
+      aspect-ratio: 1;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      color: var(--fg);
+      cursor: pointer;
+      transition: all 0.1s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .control-btn:active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+      transform: scale(0.95);
+    }
+
+    .control-btn.center {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .control-btn.center:active {
+      background: var(--accent-hover);
+    }
+
+    /* Overlay / Modal */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      max-width: 320px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .modal h2 {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .modal p {
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+    }
+
+    .winner-badge {
+      font-size: 4rem;
+      margin: 1rem 0;
+    }
+
+    .winner-badge.x { color: var(--player-x); }
+    .winner-badge.o { color: var(--player-o); }
+    .winner-badge.draw { color: var(--muted); }
+
+    /* Join Screen */
+    .join-input {
+      width: 100%;
+      max-width: 300px;
+      padding: 1rem;
+      font-size: 1.5rem;
+      text-align: center;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      color: var(--fg);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .join-input:focus {
+      border-color: var(--accent);
+    }
+
+    .join-input::placeholder {
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    /* Footer */
+    .footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 1rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      .board-container { max-width: 100%; }
+      .cell { font-size: 2.5rem; }
+      .game-code { font-size: 1.5rem; letter-spacing: 0.2em; }
+      .qr-code { width: 180px; height: 180px; }
+    }
+
+    @media (min-width: 768px) {
+      .touch-controls { display: none !important; }
+    }
+
+    /* Landscape mobile - show touch controls */
+    @media (max-width: 767px) and (orientation: landscape) {
+      .touch-controls { display: flex !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Host Screen -->
+  <div id="hostScreen" class="screen active">
+    <div class="host-container">
+      <div class="logo">⭕❌</div>
+      <h1>Jogo da Velha Multiplayer</h1>
+      <p class="subtitle">Jogue com 2 jogadores usando celulares como controle</p>
+
+      <div class="qr-container" id="qrContainer" style="display: none;">
+        <img class="qr-code" id="qrCode" alt="QR Code para conectar">
+        <div class="game-code" id="gameCode">ABC123</div>
+        <p class="status" id="hostStatus">Aguardando jogador 2...</p>
+      </div>
+
+      <button class="btn btn-primary" id="createGameBtn" onclick="createGame()">
+        Criar Partida
+      </button>
+
+      <button class="btn btn-secondary" id="joinGameBtn" onclick="showJoinScreen()">
+        Entrar com Código
+      </button>
+    </div>
+  </div>
+
+  <!-- Join Screen -->
+  <div id="joinScreen" class="screen">
+    <div class="host-container">
+      <div class="logo">📱</div>
+      <h1>Entrar na Partida</h1>
+      <p class="subtitle">Digite o código de 6 letras</p>
+
+      <input type="text" class="join-input" id="joinCodeInput" maxlength="6" placeholder="ABC123" oninput="this.value = this.value.toUpperCase()">
+
+      <button class="btn btn-primary" id="joinBtn" onclick="joinGame()" disabled>
+        Entrar
+      </button>
+
+      <button class="btn btn-secondary" onclick="showHostScreen()">
+        Voltar
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="gameScreen" class="screen">
+    <header class="game-header">
+      <div class="player-info">
+        <div class="player-avatar x" id="playerXAvatar">❌</div>
+        <div>
+          <div class="player-name" id="playerXName">Jogador 1</div>
+          <div class="player-role" id="playerXRole">Host</div>
+        </div>
+      </div>
+      <div class="score-board">
+        <div class="score x">
+          <div class="score-value" id="scoreX">0</div>
+          <div class="score-label">X</div>
+        </div>
+        <div class="score o">
+          <div class="score-value" id="scoreO">0</div>
+          <div class="score-label">O</div>
+        </div>
+      </div>
+      <div class="player-info" style="flex-direction: row-reverse; text-align: right;">
+        <div>
+          <div class="player-name" id="playerOName">Jogador 2</div>
+          <div class="player-role" id="playerORole">Convidado</div>
+        </div>
+        <div class="player-avatar o" id="playerOAvatar">⭕</div>
+      </div>
+    </header>
+
+    <div class="board-container" id="board" role="grid" aria-label="Tabuleiro do Jogo da Velha">
+      <button class="cell" data-index="0" aria-label="Célula 1"></button>
+      <button class="cell" data-index="1" aria-label="Célula 2"></button>
+      <button class="cell" data-index="2" aria-label="Célula 3"></button>
+      <button class="cell" data-index="3" aria-label="Célula 4"></button>
+      <button class="cell" data-index="4" aria-label="Célula 5"></button>
+      <button class="cell" data-index="5" aria-label="Célula 6"></button>
+      <button class="cell" data-index="6" aria-label="Célula 7"></button>
+      <button class="cell" data-index="7" aria-label="Célula 8"></button>
+      <button class="cell" data-index="8" aria-label="Célula 9"></button>
+    </div>
+
+    <!-- Touch Controls for Mobile -->
+    <div class="touch-controls" id="touchControls" role="group" aria-label="Controles de toque">
+      <div class="control-row">
+        <button class="control-btn" data-index="0" aria-label="Canto superior esquerdo">1</button>
+        <button class="control-btn" data-index="1" aria-label="Topo central">2</button>
+        <button class="control-btn" data-index="2" aria-label="Canto superior direito">3</button>
+      </div>
+      <div class="control-row">
+        <button class="control-btn" data-index="3" aria-label="Meio esquerdo">4</button>
+        <button class="control-btn center" data-index="4" aria-label="Centro">5</button>
+        <button class="control-btn" data-index="5" aria-label="Meio direito">6</button>
+      </div>
+      <div class="control-row">
+        <button class="control-btn" data-index="6" aria-label="Canto inferior esquerdo">7</button>
+        <button class="control-btn" data-index="7" aria-label="Base central">8</button>
+        <button class="control-btn" data-index="8" aria-label="Canto inferior direito">9</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="overlay" id="gameOverOverlay">
+    <div class="modal">
+      <h2 id="gameOverTitle">Fim de Jogo</h2>
+      <p id="gameOverMessage"></p>
+      <div class="winner-badge" id="winnerBadge"></div>
+      <button class="btn btn-primary" onclick="restartGame()">Jogar Novamente</button>
+    </div>
+  </div>
+
+  <footer class="footer">
+    Funciona na rede local — abra o IP no computador e escaneie o QR no celular
+  </footer>
+
+  <script>
+    // Game State
+    let ws = null;
+    let gameId = null;
+    let myRole = null; // 'host' or 'guest'
+    let mySymbol = null; // 'X' or 'O'
+    let currentTurn = 'X';
+    let board = Array(9).fill(null);
+    let scores = { X: 0, O: 0 };
+    let isMobile = /Mobi|Android/i.test(navigator.userAgent);
+    let isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+    // DOM Elements
+    const screens = {
+      host: document.getElementById('hostScreen'),
+      join: document.getElementById('joinScreen'),
+      game: document.getElementById('gameScreen')
+    };
+
+    const cells = document.querySelectorAll('.cell');
+    const touchBtns = document.querySelectorAll('.control-btn');
+    const boardEl = document.getElementById('board');
+
+    // Initialize
+    function init() {
+      // Detect if we're joining via URL parameter
+      const urlParams = new URLSearchParams(window.location.search);
+      const joinCode = urlParams.get('join');
+
+      if (joinCode) {
+        showJoinScreen();
+        document.getElementById('joinCodeInput').value = joinCode.toUpperCase();
+        document.getElementById('joinBtn').disabled = false;
+        joinGame();
+      } else {
+        showHostScreen();
+      }
+
+      // Setup event listeners
+      cells.forEach(cell => {
+        cell.addEventListener('click', () => makeMove(parseInt(cell.dataset.index)));
+      });
+
+      touchBtns.forEach(btn => {
+        btn.addEventListener('click', () => makeMove(parseInt(btn.dataset.index)));
+      });
+
+      // Handle orientation change for touch controls
+      window.addEventListener('orientationchange', updateTouchControls);
+      window.addEventListener('resize', updateTouchControls);
+      updateTouchControls();
+
+      // Prevent zoom on double tap
+      document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+    }
+
+    function updateTouchControls() {
+      const touchControls = document.getElementById('touchControls');
+      if (isMobile || isTouchDevice) {
+        touchControls.classList.add('active');
+      } else {
+        touchControls.classList.remove('active');
+      }
+    }
+
+    // Screen Management
+    function showScreen(screenName) {
+      Object.values(screens).forEach(s => s.classList.remove('active'));
+      screens[screenName].classList.add('active');
+    }
+
+    function showHostScreen() { showScreen('host'); }
+    function showJoinScreen() { showScreen('join'); }
+    function showGameScreen() { showScreen('game'); }
+
+    // WebSocket Connection
+    function connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => console.log('Connected to server');
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        handleMessage(msg);
+      };
+
+      ws.onclose = () => {
+        console.log('Disconnected from server');
+        setTimeout(connectWebSocket, 3000); // Reconnect
+      };
+
+      ws.onerror = (err) => console.error('WebSocket error:', err);
+    }
+
+    function send(msg) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(msg));
+      }
+    }
+
+    // Message Handler
+    function handleMessage(msg) {
+      switch (msg.type) {
+        case 'gameCreated':
+          gameId = msg.gameId;
+          myRole = 'host';
+          mySymbol = 'X';
+          updateHostUI(msg);
+          break;
+
+        case 'qrCode':
+          document.getElementById('qrCode').src = msg.data;
+          break;
+
+        case 'joined':
+          gameId = msg.gameId;
+          myRole = 'guest';
+          mySymbol = 'O';
+          board = msg.board;
+          currentTurn = msg.turn;
+          scores = msg.scores;
+          showGameScreen();
+          renderBoard();
+          updateGameUI();
+          break;
+
+        case 'guestJoined':
+          board = msg.board;
+          currentTurn = msg.turn;
+          scores = msg.scores;
+          document.getElementById('hostStatus').textContent = 'Jogador 2 conectado!';
+          document.getElementById('hostStatus').classList.add('connected');
+          showGameScreen();
+          renderBoard();
+          updateGameUI();
+          break;
+
+        case 'move':
+          board[msg.index] = msg.symbol;
+          currentTurn = msg.turn;
+          renderBoard();
+          updateGameUI();
+          break;
+
+        case 'gameOver':
+          board = msg.board;
+          renderBoard();
+          showGameOver(msg.winner);
+          scores = msg.scores;
+          updateScores();
+          break;
+
+        case 'restart':
+          board = msg.board;
+          currentTurn = msg.turn;
+          scores = msg.scores;
+          hideGameOver();
+          renderBoard();
+          updateGameUI();
+          break;
+
+        case 'guestLeft':
+          board = msg.board;
+          currentTurn = 'X';
+          scores = msg.scores;
+          document.getElementById('hostStatus').textContent = 'Jogador 2 desconectou. Aguardando...';
+          document.getElementById('hostStatus').classList.remove('connected');
+          showHostScreen();
+          break;
+
+        case 'hostLeft':
+          alert('O host saiu da partida.');
+          showHostScreen();
+          break;
+
+        case 'error':
+          alert(msg.message);
+          break;
+      }
+    }
+
+    // Game Actions
+    function createGame() {
+      connectWebSocket();
+      document.getElementById('createGameBtn').disabled = true;
+      document.getElementById('createGameBtn').textContent = 'Conectando...';
+      send({ type: 'createGame' });
+    }
+
+    function joinGame() {
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      if (code.length !== 6) return;
+
+      connectWebSocket();
+      document.getElementById('joinBtn').disabled = true;
+      document.getElementById('joinBtn').textContent = 'Entrando...';
+      send({ type: 'joinGame', gameId: code });
+    }
+
+    function makeMove(index) {
+      if (board[index] !== null) return;
+      if (currentTurn !== mySymbol) return;
+      if (!gameId) return;
+
+      send({ type: 'move', index });
+    }
+
+    function restartGame() {
+      send({ type: 'restart' });
+    }
+
+    // UI Updates
+    function updateHostUI(msg) {
+      document.getElementById('qrContainer').style.display = 'block';
+      document.getElementById('gameCode').textContent = msg.gameId;
+      document.getElementById('hostStatus').textContent = 'Aguardando jogador 2 escanear o QR...';
+      document.getElementById('createGameBtn').style.display = 'none';
+      document.getElementById('joinGameBtn').style.display = 'none';
+    }
+
+    function renderBoard() {
+      cells.forEach((cell, i) => {
+        cell.textContent = board[i] === 'X' ? '❌' : board[i] === 'O' ? '⭕' : '';
+        cell.className = 'cell' + (board[i] ? ` ${board[i].toLowerCase()}` : '');
+      });
+
+      touchBtns.forEach((btn, i) => {
+        btn.textContent = board[i] === 'X' ? '❌' : board[i] === 'O' ? '⭕' : (i + 1);
+        btn.className = 'control-btn' + (board[i] ? ` ${board[i].toLowerCase()}` : '');
+        if (i === 4) btn.classList.add('center');
+      });
+    }
+
+    function updateGameUI() {
+      // Update turn indicators
+      document.getElementById('playerXAvatar').classList.toggle('current', currentTurn === 'X');
+      document.getElementById('playerOAvatar').classList.toggle('current', currentTurn === 'O');
+
+      // Update player names based on role
+      if (myRole === 'host') {
+        document.getElementById('playerXName').textContent = 'Você (Host)';
+        document.getElementById('playerOName').textContent = 'Jogador 2';
+      } else {
+        document.getElementById('playerXName').textContent = 'Jogador 1';
+        document.getElementById('playerOName').textContent = 'Você (Convidado)';
+      }
+
+      updateScores();
+    }
+
+    function updateScores() {
+      document.getElementById('scoreX').textContent = scores.X;
+      document.getElementById('scoreO').textContent = scores.O;
+    }
+
+    function showGameOver(winner) {
+      const overlay = document.getElementById('gameOverOverlay');
+      const badge = document.getElementById('winnerBadge');
+      const title = document.getElementById('gameOverTitle');
+      const message = document.getElementById('gameOverMessage');
+
+      if (winner === 'draw') {
+        title.textContent = 'Empate!';
+        message.textContent = 'Ninguém venceu esta rodada.';
+        badge.textContent = '🤝';
+        badge.className = 'winner-badge draw';
+      } else {
+        const isWinner = winner === mySymbol;
+        title.textContent = isWinner ? 'Você Venceu! 🎉' : 'Você Perdeu 😢';
+        message.textContent = isWinner
+          ? `Parabéns! Você jogou com ${winner === 'X' ? '❌' : '⭕'}`
+          : `O jogador com ${winner === 'X' ? '❌' : '⭕'} venceu`;
+        badge.textContent = winner === 'X' ? '❌' : '⭕';
+        badge.className = `winner-badge ${winner.toLowerCase()}`;
+      }
+
+      overlay.classList.add('active');
+    }
+
+    function hideGameOver() {
+      document.getElementById('gameOverOverlay').classList.remove('active');
+    }
+
+    // Input validation for join code
+    document.getElementById('joinCodeInput').addEventListener('input', (e) => {
+      e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      document.getElementById('joinBtn').disabled = e.target.value.length !== 6;
+    });
+
+    // Enter key to join
+    document.getElementById('joinCodeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !document.getElementById('joinBtn').disabled) {
+        joinGame();
+      }
+    });
+
+    // Start
+    init();
+  </script>
+</body>
+</html>
